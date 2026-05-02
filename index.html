@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>77 Club - Official</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap');
+        body { font-family: 'Poppins', sans-serif; background-color: #F7F9FC; -webkit-tap-highlight-color: transparent; }
+        
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; border-color: #ef4444 !important; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .gradient-bg { background: linear-gradient(135deg, #FF4B2B 0%, #FF416C 100%); }
+        .tab-active { color: #FF416C !important; }
+        .nav-shadow { box-shadow: 0 -4px 15px rgba(0,0,0,0.05); }
+    </style>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, doc, getDoc, collection, onSnapshot, setDoc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAM0JRKRfrrpZ4FCktKKDXBBau4fvIRXs8",
+            authDomain: "clubb-49319.firebaseapp.com",
+            projectId: "clubb-49319",
+            storageBucket: "clubb-49319.firebasestorage.app",
+            messagingSenderId: "618070372871",
+            appId: "1:618070372871:web:2466f0191f06debb64f0a2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- UPDATED NEW LINK ---
+        const NEW_LINK = "https://loots95-cpu.github.io/loot56/";
+
+        window.showToast = (msg, type = 'success') => {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.background = type === 'error' ? '#ef4444' : '#10b981';
+            toast.classList.remove('translate-y-[-150%]', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-[-150%]', 'opacity-0'), 3000);
+        };
+
+        window.handleAuth = async () => {
+            const phoneField = document.getElementById('u_phone');
+            const passField = document.getElementById('u_pass');
+            const btn = document.getElementById('login-btn');
+            const phone = phoneField.value;
+            const pass = passField.value;
+
+            if(phone.length !== 10 || isNaN(phone)) {
+                phoneField.parentElement.classList.add('shake');
+                showToast("Enter 10-digit number!", "error");
+                setTimeout(() => phoneField.parentElement.classList.remove('shake'), 500);
+                return;
+            }
+
+            btn.innerText = "Processing...";
+            btn.disabled = true;
+
+            try {
+                const userRef = doc(db, "users", phone);
+                const userSnap = await getDoc(userRef);
+
+                if (!userSnap.exists()) {
+                    await setDoc(userRef, { 
+                        phone, pass, balance: 399, completedTasks: [], 
+                        inviteID: Math.floor(100000 + Math.random() * 900000).toString()
+                    });
+                    showToast("Welcome! ₹399 Bonus Added.");
+                } else if(userSnap.data().pass !== pass) {
+                    passField.parentElement.classList.add('shake');
+                    showToast("Wrong Password!", "error");
+                    setTimeout(() => passField.parentElement.classList.remove('shake'), 500);
+                    btn.innerText = "Get ₹399 Bonus";
+                    btn.disabled = false;
+                    return;
+                }
+                localStorage.setItem('userPhone', phone);
+                location.reload();
+            } catch (e) {
+                showToast("Connection Error!", "error");
+                btn.disabled = false;
+            }
+        };
+
+        const phone = localStorage.getItem('userPhone');
+        if(phone) {
+            document.getElementById('auth-page').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+
+            onSnapshot(doc(db, "users", phone), (ds) => {
+                if(ds.exists()){
+                    const u = ds.data();
+                    window.currentUser = u;
+                    document.querySelectorAll('.bal_val').forEach(el => el.innerText = u.balance.toFixed(2));
+                    // Using New Link
+                    document.getElementById('ref_link').value = NEW_LINK;
+                    document.getElementById('modal_ref_link').value = NEW_LINK;
+                }
+            });
+
+            const q = query(collection(db, "channels"), orderBy("createdAt", "asc"));
+            onSnapshot(q, (snap) => {
+                const list = document.getElementById('task-list');
+                window.totalTasks = snap.size;
+                list.innerHTML = "";
+                snap.forEach(d => {
+                    const c = d.data();
+                    const done = window.currentUser?.completedTasks?.includes(d.id);
+                    list.innerHTML += `
+                        <div class="bg-white p-4 rounded-2xl flex justify-between items-center mb-3 shadow-sm border border-gray-50">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 gradient-bg rounded-full flex items-center justify-center text-white">
+                                    <i class="fa-brands fa-telegram"></i>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-gray-800 text-sm">${c.name}</p>
+                                    <p class="text-[10px] text-green-500 font-bold tracking-wider">+ ₹${c.reward}</p>
+                                </div>
+                            </div>
+                            <button onclick="doTask('${d.id}', '${c.link}', ${c.reward})" class="${done ? 'bg-gray-100 text-gray-400' : 'gradient-bg text-white shadow-lg'} px-5 py-2 rounded-full text-xs font-bold transition-all active:scale-90">
+                                ${done ? 'Claimed' : 'Join Now'}
+                            </button>
+                        </div>`;
+                });
+            });
+        }
+
+        window.doTask = async (id, link, reward) => {
+            window.open(link, '_blank');
+            if(!window.currentUser.completedTasks.includes(id)) {
+                await updateDoc(doc(db, "users", phone), {
+                    completedTasks: [...window.currentUser.completedTasks, id],
+                    balance: window.currentUser.balance + reward
+                });
+                showToast(`₹${reward} Added!`);
+            }
+        };
+
+        window.attemptWithdraw = () => {
+            if (!window.totalTasks || window.currentUser.completedTasks.length < window.totalTasks) {
+                showToast("Complete all tasks first!", "error");
+            } else {
+                document.getElementById('withdraw-modal').classList.remove('hidden');
+                document.getElementById('withdraw-modal').classList.add('flex');
+            }
+        };
+
+        window.copyInvite = (id) => {
+            const el = document.getElementById(id);
+            el.select();
+            document.execCommand('copy');
+            showToast("Link Copied!");
+        };
+
+        window.switchTab = (id, el) => {
+            document.querySelectorAll('.app-page').forEach(p => p.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('tab-active'));
+            el.classList.add('tab-active');
+        };
+
+        window.logout = () => { localStorage.clear(); location.reload(); };
+    </script>
+</head>
+<body>
+
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full text-white text-xs font-bold z-[300] transition-all duration-300 opacity-0 translate-y-[-150%] shadow-lg">Toast</div>
+
+    <div id="auth-page" class="min-h-screen bg-white flex flex-col px-8 pt-20">
+        <div class="mb-10">
+            <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Login <span class="text-[#FF416C]">77Club</span></h1>
+            <p class="text-gray-400 mt-2 font-medium">Get ₹399 instant bonus on join.</p>
+        </div>
+        <div class="space-y-6">
+            <div class="border-b-2 border-gray-100 py-3 flex items-center gap-3">
+                <i class="fa-solid fa-phone text-gray-300"></i>
+                <input type="tel" id="u_phone" placeholder="Mobile Number" class="w-full outline-none font-semibold text-gray-700">
+            </div>
+            <div class="border-b-2 border-gray-100 py-3 flex items-center gap-3">
+                <i class="fa-solid fa-lock text-gray-300"></i>
+                <input type="password" id="u_pass" placeholder="Password" class="w-full outline-none font-semibold text-gray-700">
+            </div>
+            <button id="login-btn" onclick="handleAuth()" class="w-full gradient-bg text-white py-4 rounded-2xl font-bold text-lg shadow-xl shadow-pink-200 active:scale-95 transition-all">Get ₹399 Bonus</button>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden h-screen flex flex-col">
+        <header class="p-4 bg-white flex justify-between items-center sticky top-0 z-50">
+            <h1 class="text-xl font-extrabold italic text-[#FF416C]">77CLUB</h1>
+            <i class="fa-solid fa-headset text-gray-400"></i>
+        </header>
+
+        <main class="flex-1 overflow-y-auto pb-24">
+            <div id="tab-home" class="app-page px-4">
+                <div class="gradient-bg rounded-[2rem] p-8 text-white mb-6 mt-2 shadow-xl relative overflow-hidden">
+                    <p class="text-sm font-medium opacity-80">Wallet Balance</p>
+                    <h2 class="text-5xl font-black mt-2">₹ <span class="bal_val">0</span></h2>
+                    <button onclick="attemptWithdraw()" class="mt-6 w-full bg-white text-[#FF416C] py-3 rounded-xl font-extrabold text-sm shadow-lg">WITHDRAW NOW</button>
+                </div>
+                <div id="task-list"></div>
+            </div>
+
+            <div id="tab-invite" class="app-page hidden p-6 text-center">
+                <div class="w-20 h-20 bg-pink-50 text-[#FF416C] rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                    <i class="fa-solid fa-gift"></i>
+                </div>
+                <h2 class="text-2xl font-black text-gray-800">Invite Friends</h2>
+                <div class="mt-10 bg-white p-6 rounded-3xl shadow-sm">
+                    <input type="text" id="ref_link" readonly class="w-full bg-gray-50 p-4 rounded-xl text-center font-bold text-gray-500 text-sm mb-4 outline-none">
+                    <button onclick="copyInvite('ref_link')" class="w-full gradient-bg text-white py-4 rounded-xl font-bold shadow-lg">Copy Invite Link</button>
+                </div>
+            </div>
+
+            <div id="tab-profile" class="app-page hidden px-4 py-6">
+                <div class="bg-white p-6 rounded-3xl shadow-sm mb-6 flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-full gradient-bg flex items-center justify-center text-white text-2xl font-bold">U</div>
+                    <h2 class="font-bold text-lg text-gray-800">My Account</h2>
+                </div>
+                <div class="bg-white rounded-3xl shadow-sm overflow-hidden border border-gray-50">
+                    <div class="p-5 flex items-center gap-4 border-b border-gray-50" onclick="logout()">
+                        <i class="fa-solid fa-right-from-bracket text-red-400"></i>
+                        <span class="text-sm font-semibold text-red-500">Logout</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <div id="withdraw-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] hidden items-center justify-center p-6">
+            <div class="bg-white rounded-[2.5rem] p-8 w-full max-w-sm text-center">
+                <i class="fa-solid fa-shield-halved text-[#FF416C] text-5xl mb-6"></i>
+                <h3 class="text-2xl font-black text-gray-800 mb-2">Verification!</h3>
+                <p class="text-sm text-gray-500 mb-8 leading-relaxed">Invite <span class="text-[#FF416C] font-bold">10 friends</span> using the link below to activate your withdrawal.</p>
+                <input type="text" id="modal_ref_link" readonly class="w-full bg-gray-50 p-3 rounded-xl text-center text-xs font-bold text-gray-400 mb-4 outline-none">
+                <button onclick="copyInvite('modal_ref_link')" class="w-full gradient-bg text-white py-4 rounded-2xl font-bold shadow-lg mb-3">Invite Now</button>
+                <p class="text-[10px] text-gray-400 font-bold uppercase cursor-pointer" onclick="document.getElementById('withdraw-modal').classList.add('hidden')">Close</p>
+            </div>
+        </div>
+
+        <nav class="fixed bottom-0 w-full bg-white nav-shadow flex justify-around items-center pt-3 pb-6 z-50">
+            <div class="nav-item flex flex-col items-center gap-1 text-gray-400 tab-active" onclick="switchTab('tab-home', this)">
+                <i class="fa-solid fa-house-chimney text-xl"></i>
+                <span class="text-[10px] font-bold">Home</span>
+            </div>
+            <div class="nav-item flex flex-col items-center gap-1 text-gray-400" onclick="switchTab('tab-invite', this)">
+                <i class="fa-solid fa-users-viewfinder text-xl"></i>
+                <span class="text-[10px] font-bold">Invite</span>
+            </div>
+            <div class="nav-item flex flex-col items-center gap-1 text-gray-400" onclick="switchTab('tab-profile', this)">
+                <i class="fa-solid fa-circle-user text-xl"></i>
+                <span class="text-[10px] font-bold">Mine</span>
+            </div>
+        </nav>
+    </div>
+</body>
+</html>
